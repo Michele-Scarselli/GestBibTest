@@ -10,9 +10,9 @@
 #define MAX_UTENTI 100
 #define MAX_PRESTITI 100
 
-int main() {
+int main(void){
     Libro libri[MAX_LIBRI];
-    int libr_size = 0;
+    int libri_size = 0;
 
     Utente utenti[MAX_UTENTI];
     int utenti_size = 0;
@@ -20,14 +20,13 @@ int main() {
     Prestito prestiti[MAX_PRESTITI];
     int prestiti_size = 0;
 
-    // Carica i dati dal CSV
-    caricaLibriCSV(libri, &libr_size);
+    caricaLibriCSV(libri, &libri_size);
     caricaUtentiCSV(utenti, &utenti_size);
-    caricaPrestitiCSV(&prestiti, &prestiti_size);
+    caricaPrestitiCSV(prestiti, &prestiti_size, libri, libri_size, utenti, utenti_size);
 
     int opt;
     do {
-        printf("Menu:\n");
+        printf("\nMenu:\n");
         printf("(1) Aggiungi Libro\n");
         printf("(2) Modifica Libro\n");
         printf("(3) Elimina Libro\n");
@@ -40,30 +39,36 @@ int main() {
         printf("(10) Controlla Scadenze\n");
         printf("(11) Statistiche Libri\n");
         printf("(12) Esci\n");
-        scanf("%d", &opt);
+        printf("Scelta: ");
+        if (scanf("%d", &opt) != 1) {
+            printf("Input non valido.\n");
+            return 1;
+        }
 
         switch (opt) {
             case 1:
-                aggiungiLibro(libri, &libr_size);
+                aggiungiLibro(libri, &libri_size);
                 break;
             case 2:
-                modificaLibro(libri, &libr_size);
+                modificaLibro(libri, &libri_size);
                 break;
             case 3:
-                eliminaLibro(libri, &libr_size);
+                eliminaLibro(libri, &libri_size);
                 break;
-            case 4:
+            case 4: {
                 int id;
                 printf("Inserisci ID del libro: ");
                 scanf("%d", &id);
-                Libro* trovatoLibro = cercaLibro(id, libri, libr_size);
-                if (trovatoLibro){
-                    printf("Trovato il libro:\n");
-                    // Stampa i dettagli del libro
-                } else{
+                Libro* trovato = cercaLibro(id, libri, libri_size);
+                if (trovato){
+                    printf("ID: %d, Titolo: %s, Autore: %s, Genere: %s, Copie: %d\n",
+                           trovato->id, trovato->titolo, trovato->autore,
+                           trovato->genere, trovato->copie);
+                } else {
                     printf("Libro non trovato.\n");
                 }
                 break;
+            }
             case 5:
                 registraUtente(utenti, &utenti_size);
                 break;
@@ -73,51 +78,43 @@ int main() {
             case 7:
                 stampaUtenti(utenti, utenti_size);
                 break;
-            case 8:
-                {
-                    int idLibro, idUtente;
-                    printf("Inserisci ID del libro: ");
-                    scanf("%d", &idLibro);
-                    printf("Inserisci ID dell'utente: ");
-                    scanf("%d", &idUtente);
+            case 8: {
+                int idLibro, idUtente;
+                printf("Inserisci ID del libro: ");
+                scanf("%d", &idLibro);
+                printf("Inserisci ID dell'utente: ");
+                scanf("%d", &idUtente);
 
-                    Libro* trovatoLibro = cercaLibro(idLibro, libri, libr_size);
-                    Utente* trovatoUtente = NULL;
-                    for (int i = 0; i < utenti_size && trovatoUtente == NULL; i++) {
-                        if (utenti[i].id == idUtente) {
-                            trovatoUtente = &utenti[i];
-                        }
-                    }
+                Libro* libro = cercaLibro(idLibro, libri, libri_size);
+                Utente* utente = cercaUtente(idUtente, utenti, utenti_size);
 
-                    if (trovatoLibro && trovatoUtente) {
-                        creaPrestito(&prestiti, &prestiti_size, trovatoLibro, trovatoUtente);
-                        printf("Prestito creato.\n");
-                    } else {
-                        printf("Libro o utente non trovati.\n");
-                    }
+                if (libro && utente) {
+                    creaPrestito(prestiti, &prestiti_size, libro, utente);
+                } else {
+                    printf("Libro o utente non trovati.\n");
                 }
                 break;
+            }
             case 9:
-                restituisciPrestito(&prestiti, &prestiti_size, libri); // Passa il libro corretto se necessario
+                restituisciPrestito(prestiti, &prestiti_size);
                 break;
             case 10:
-                controllaScadenze(&prestiti, &prestiti_size);
+                controllaScadenze(prestiti, prestiti_size);
                 break;
             case 11:
-                statistiche(libri, &libr_size);
+                statistiche(libri, &libri_size);
                 break;
             case 12:
-                printf("Esci.\n");
+                printf("Uscita.\n");
                 break;
             default:
                 printf("Scelta non valida. Riprova.\n");
         }
-    }while (opt != 12);
+    } while (opt != 12);
 
-    // Salva i dati nel CSV
-    caricaLibriCSV(libri, &libr_size);
-    caricaUtentiCSV(utenti, &utenti_size);
-    caricaPrestitiCSV(&prestiti, &prestiti_size);
+    salvaLibriCSV(libri, libri_size);
+    salvaUtentiCSV(utenti, utenti_size);
+    salvaPrestitiCSV(prestiti, prestiti_size);
 
     return 0;
 }

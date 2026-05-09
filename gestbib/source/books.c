@@ -1,17 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "../lib/books.h"
-#include "../lib/users.h"
-#include "../lib/lending.h"
-#include "../lib/InputOutput.h"
-#include "../lib/utilis.h"
 
 #define MAX_LIBRI 100
-#define MAX_UTENTI 100
-#define MAX_PRESTITI 100
 
 void aggiungiLibro(Libro* libri, int *libri_size){
-    if(*libri_size == MAX_LIBRI){
+    if (*libri_size == MAX_LIBRI){
         printf("Errore: numero massimo di libri raggiunto.\n");
         return;
     }
@@ -20,11 +14,11 @@ void aggiungiLibro(Libro* libri, int *libri_size){
     printf("Inserisci ID del libro: ");
     scanf("%d", &new_libro.id);
     printf("Inserisci titolo del libro: ");
-    scanf("%s", new_libro.titolo);
+    scanf("%99s", new_libro.titolo);
     printf("Inserisci autore del libro: ");
-    scanf("%s", new_libro.autore);
+    scanf("%99s", new_libro.autore);
     printf("Inserisci genere del libro: ");
-    scanf("%s", new_libro.genere);
+    scanf("%99s", new_libro.genere);
     printf("Inserisci numero di copie: ");
     scanf("%d", &new_libro.copie);
 
@@ -45,11 +39,11 @@ void modificaLibro(Libro* libri, int *libri_size){
     Libro* trovato = cercaLibro(id, libri, *libri_size);
     if (trovato) {
         printf("Inserisci nuovo titolo: ");
-        scanf("%s", trovato->titolo);
+        scanf("%99s", trovato->titolo);
         printf("Inserisci nuovo autore: ");
-        scanf("%s", trovato->autore);
+        scanf("%99s", trovato->autore);
         printf("Inserisci nuovo genere: ");
-        scanf("%s", trovato->genere);
+        scanf("%99s", trovato->genere);
         printf("Inserisci nuove copie: ");
         scanf("%d", &trovato->copie);
     } else {
@@ -63,25 +57,27 @@ void eliminaLibro(Libro* libri, int *libri_size){
         return;
     }
 
-    int id,i;
+    int id;
     printf("Inserisci ID del libro da eliminare: ");
     scanf("%d", &id);
 
-    Libro* trovato = cercaLibro(id, libri, *libri_size);
-    if (trovato) {
-        // Elimina il libro dalla posizione corrispondente
-        for (i = 0; i < (*libri_size) - 1 && libri[i].id != id; i++);
-        if (i == (*libri_size) - 1) {
-            printf("Libro non trovato.\n");
-        } else {
-            *libri_size = *libri_size - 1;
-            for (int j = i; j < *libri_size; j++) {
-                libri[j] = libri[j + 1];
-            }
+    int found = -1;
+    for (int i = 0; i < *libri_size; i++) {
+        if (libri[i].id == id) {
+            found = i;
+            break;
         }
-    } else{
-        printf("Libro non trovato.\n");
     }
+
+    if (found == -1) {
+        printf("Libro non trovato.\n");
+        return;
+    }
+
+    for (int j = found; j < *libri_size - 1; j++) {
+        libri[j] = libri[j + 1];
+    }
+    (*libri_size)--;
 }
 
 Libro* cercaLibro(int id, Libro* libri, int libri_size){
