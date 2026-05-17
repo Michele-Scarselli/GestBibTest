@@ -1,89 +1,170 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../lib/books.h"
+#include "../lib/users.h"
+#include "../lib/lending.h"
+#include "../lib/InputOutput.h"
 
-#define MAX_LIBRI 100
+#define INITIAL_CAPACITY 8
 
-void aggiungiLibro(Libro* libri, int *libri_size){
-    if (*libri_size == MAX_LIBRI){
-        printf("Errore: numero massimo di libri raggiunto.\n");
-        return;
-    }
-
-    Libro new_libro;
-    printf("Inserisci ID del libro: ");
-    scanf("%d", &new_libro.id);
-    printf("Inserisci titolo del libro: ");
-    scanf("%99s", new_libro.titolo);
-    printf("Inserisci autore del libro: ");
-    scanf("%99s", new_libro.autore);
-    printf("Inserisci genere del libro: ");
-    scanf("%99s", new_libro.genere);
-    printf("Inserisci numero di copie: ");
-    scanf("%d", &new_libro.copie);
-
-    libri[*libri_size] = new_libro;
-    (*libri_size)++;
+void inizializzaCatalogo(Catalogo* catalogo) {
+    catalogo->libri = (Libro**)malloc(sizeof(Libro*) * INITIAL_CAPACITY);
+    catalogo->size = 0;
+    catalogo->capacity = INITIAL_CAPACITY;
+    catalogo->next_id = 1;
 }
 
-void modificaLibro(Libro* libri, int *libri_size){
-    if (*libri_size == 0) {
-        printf("Errore: nessun libro da modificare.\n");
+void liberaCatalogo(Catalogo* catalogo) {
+    for (int i = 0; i < catalogo->size; i++) {
+        free(catalogo->libri[i]);
+    }
+    free(catalogo->libri);
+}
+
+void inserisciLibro(Catalogo* catalogo, Libro* libro) {
+    if (catalogo->size >= catalogo->capacity) {
+        catalogo->capacity = catalogo->capacity * 2;
+        catalogo->libri = (Libro**)realloc(catalogo->libri, sizeof(Libro*) * catalogo->capacity);
+    }
+    catalogo->libri[catalogo->size] = libro;
+    catalogo->size++;
+    if (libro->id >= catalogo->next_id) {
+        catalogo->next_id = libro->id + 1;
+    }
+}
+
+void aggiungiLibro(Catalogo* catalogo) {
+    Libro* libro = (Libro*)malloc(sizeof(Libro));
+    libro->id = catalogo->next_id;
+    catalogo->next_id++;
+    libro->volte_prestato = 0;
+
+    printf("Titolo: ");
+    scanf(" %[^\n]", libro->titolo);
+    printf("Autore: ");
+    scanf(" %[^\n]", libro->autore);
+    printf("Genere: ");
+    scanf(" %[^\n]", libro->genere);
+    printf("Numero copie: ");
+    scanf("%d", &libro->copie);
+
+    inserisciLibro(catalogo, libro);
+    salvaLibri(catalogo);
+    printf("Libro aggiunto (ID: %d).\n", libro->id);
+}
+
+void modificaLibro(Catalogo* catalogo) {
+    if (catalogo->size == 0) {
+        printf("Nessun libro presente.\n");
         return;
     }
 
     int id;
-    printf("Inserisci ID del libro da modificare: ");
+    printf("ID del libro da modificare: ");
     scanf("%d", &id);
 
-    Libro* trovato = cercaLibro(id, libri, *libri_size);
-    if (trovato) {
-        printf("Inserisci nuovo titolo: ");
-        scanf("%99s", trovato->titolo);
-        printf("Inserisci nuovo autore: ");
-        scanf("%99s", trovato->autore);
-        printf("Inserisci nuovo genere: ");
-        scanf("%99s", trovato->genere);
-        printf("Inserisci nuove copie: ");
-        scanf("%d", &trovato->copie);
-    } else {
+    Libro* libro = trovaLibroPerId(catalogo, id);
+    if (libro == NULL) {
         printf("Libro non trovato.\n");
+        return;
     }
+
+    printf("Nuovo titolo: ");
+    scanf(" %[^\n]", libro->titolo);
+    printf("Nuovo autore: ");
+    scanf(" %[^\n]", libro->autore);
+    printf("Nuovo genere: ");
+    scanf(" %[^\n]", libro->genere);
+    printf("Nuove copie: ");
+    scanf("%d", &libro->copie);
+
+    salvaLibri(catalogo);
+    printf("Libro modificato.\n");
 }
 
-void eliminaLibro(Libro* libri, int *libri_size){
-    if (*libri_size == 0) {
-        printf("Errore: nessun libro da eliminare.\n");
+void eliminaLibro(Catalogo* catalogo, struct Anagrafica* anag) {
+    if (catalogo->size == 0) {
+        printf("Nessun libro presente.\n");
         return;
     }
 
     int id;
-    printf("Inserisci ID del libro da eliminare: ");
+    printf("ID del libro da eliminare: ");
     scanf("%d", &id);
 
-    int found = -1;
-    for (int i = 0; i < *libri_size; i++) {
-        if (libri[i].id == id) {
-            found = i;
+    int posizione = -1;
+    for (int i = 0; i < catalogo->size; i++) {
+        if (catalogo->libri[i]->id == id) {
+            posizione = i;
             break;
         }
     }
-
-    if (found == -1) {
+    if (posizione == -1) {
         printf("Libro non trovato.\n");
         return;
     }
 
-    for (int j = found; j < *libri_size - 1; j++) {
-        libri[j] = libri[j + 1];
+    Libro* libro = catalogo->libri[posizione];
+
+    Anagrafica* anagrafica = (Anagrafica*)anag;
+    int prestitoAttivo = 0;
+    for (int i = 0; i < anagrafica->size; i++) {
+        NodoPrestito* current = anagrafica->utenti[i]->prestiti;
+        while (current != NULL) {
+            if (current->prestito->libro == libro) {
+                prestitoAttivo = 1;
+            }
+            current = current->next;
+        }
     }
-    (*libri_size)--;
+
+    if (prestitoAttivo) {
+        printf("Errore: ci sono prestiti attivi per questo libro.\n");
+        return;
+    }
+
+    free(libro);
+    for (int j = posizione; j < catalogo->size - 1; j++) {
+        catalogo->libri[j] = catalogo->libri[j + 1];
+    }
+    catalogo->size--;
+
+    salvaLibri(catalogo);
+    printf("Libro eliminato.\n");
 }
 
-Libro* cercaLibro(int id, Libro* libri, int libri_size){
-    for (int i = 0; i < libri_size; i++){
-        if (libri[i].id == id) {
-            return &libri[i];
+void cercaLibri(Catalogo* catalogo) {
+    if (catalogo->size == 0) {
+        printf("Catalogo vuoto.\n");
+        return;
+    }
+
+    char query[100];
+    printf("Testo da cercare (titolo/autore/genere): ");
+    scanf(" %[^\n]", query);
+
+    int trovati = 0;
+    for (int i = 0; i < catalogo->size; i++) {
+        Libro* libro = catalogo->libri[i];
+        if (strstr(libro->titolo, query) != NULL ||
+            strstr(libro->autore, query) != NULL ||
+            strstr(libro->genere, query) != NULL) {
+            printf("ID:%d | %s | %s | %s | copie:%d\n",
+                   libro->id, libro->titolo, libro->autore,
+                   libro->genere, libro->copie);
+            trovati++;
+        }
+    }
+    if (trovati == 0) {
+        printf("Nessun libro corrisponde a \"%s\".\n", query);
+    }
+}
+
+Libro* trovaLibroPerId(Catalogo* catalogo, int id) {
+    for (int i = 0; i < catalogo->size; i++) {
+        if (catalogo->libri[i]->id == id) {
+            return catalogo->libri[i];
         }
     }
     return NULL;

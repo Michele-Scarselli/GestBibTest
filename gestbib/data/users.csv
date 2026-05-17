@@ -1,1 +1,2 @@
-id,nome,email,telefono,prestiti_totali
+id,nome,storico_count
+1,michele,2

@@ -4,122 +4,209 @@
 #include <time.h>
 #include "../lib/InputOutput.h"
 
-#define MAX_LIBRI 100
-#define MAX_UTENTI 100
-#define MAX_PRESTITI 100
-
-void caricaLibriCSV(Libro* libri, int *libri_size){
-    FILE* fp = fopen("data/books.csv", "r");
-    if (fp == NULL){
-        printf("Errore: non riesco ad aprire il file 'books.csv'.\n");
-        return;
+// Estrae il prossimo campo separato da virgola dalla riga.
+// Modifica la riga inserendo terminatori '\0' al posto delle virgole.
+char* prossimoCampo(char** cursore) {
+    if (*cursore == NULL) {
+        return NULL;
     }
-
-    char line[256];
-    while (fgets(line, sizeof(line), fp) && *libri_size < MAX_LIBRI){
-        Libro new_libro;
-        if (sscanf(line, "%d,%99[^,\n],%99[^,\n],%99[^,\n],%d",
-                   &new_libro.id, new_libro.titolo, new_libro.autore,
-                   new_libro.genere, &new_libro.copie) == 5){
-            libri[*libri_size] = new_libro;
-            (*libri_size)++;
-        }
+    char* inizio = *cursore;
+    char* p = inizio;
+    while (*p != '\0' && *p != ',' && *p != '\n' && *p != '\r') {
+        p++;
     }
-
-    fclose(fp);
+    if (*p != '\0') {
+        *p = '\0';
+        *cursore = p + 1;
+    } else {
+        *cursore = NULL;
+    }
+    return inizio;
 }
 
-void caricaUtentiCSV(Utente* utenti, int *utenti_size){
-    FILE* fp = fopen("data/users.csv", "r");
-    if (fp == NULL){
-        printf("Errore: non riesco ad aprire il file 'users.csv'.\n");
+void caricaLibri(Catalogo* catalogo) {
+    FILE* f = fopen("data/books.csv", "r");
+    if (f == NULL) {
         return;
     }
 
-    char line[256];
-    while (fgets(line, sizeof(line), fp) && *utenti_size < MAX_UTENTI){
-        Utente new_utente;
-        if (sscanf(line, "%d,%99[^,\n]", &new_utente.id, new_utente.nome) == 2){
-            utenti[*utenti_size] = new_utente;
-            (*utenti_size)++;
+    char riga[512];
+    fgets(riga, sizeof(riga), f);
+
+    while (fgets(riga, sizeof(riga), f) != NULL) {
+        char* cursore = riga;
+        Libro* libro = (Libro*)malloc(sizeof(Libro));
+
+        libro->id = atoi(prossimoCampo(&cursore));
+        strcpy(libro->titolo, prossimoCampo(&cursore));
+        strcpy(libro->autore, prossimoCampo(&cursore));
+        strcpy(libro->genere, prossimoCampo(&cursore));
+        libro->copie = atoi(prossimoCampo(&cursore));
+
+        char* campoVP = prossimoCampo(&cursore);
+        libro->volte_prestato = 0;
+        if (campoVP != NULL) {
+            libro->volte_prestato = atoi(campoVP);
         }
+
+        inserisciLibro(catalogo, libro);
     }
 
-    fclose(fp);
+    fclose(f);
 }
 
-void caricaPrestitiCSV(Prestito* prestiti, int *prestiti_size,
-                       Libro* libri, int libri_size,
-                       Utente* utenti, int utenti_size){
-    FILE* fp = fopen("data/lending.csv", "r");
-    if (fp == NULL){
-        printf("Errore: non riesco ad aprire il file 'lending.csv'.\n");
+void salvaLibri(Catalogo* catalogo) {
+    FILE* f = fopen("data/books.csv", "w");
+    if (f == NULL) {
         return;
     }
 
-    char line[256];
-    while (fgets(line, sizeof(line), fp) && *prestiti_size < MAX_PRESTITI){
-        int idLibro, idUtente;
-        long dataPrestito, dataScadenza;
-        char stato[20];
-        if (sscanf(line, "%d,%d,%ld,%ld,%19[^,\n]",
-                   &idLibro, &idUtente, &dataPrestito, &dataScadenza, stato) == 5){
-            Libro* libro = cercaLibro(idLibro, libri, libri_size);
-            Utente* utente = cercaUtente(idUtente, utenti, utenti_size);
-            if (libro && utente){
-                Prestito p;
-                p.libro = libro;
-                p.utente = utente;
-                p.dataPrestito = (time_t)dataPrestito;
-                p.dataScadenza = (time_t)dataScadenza;
-                strncpy(p.stato, stato, sizeof(p.stato) - 1);
-                p.stato[sizeof(p.stato) - 1] = '\0';
-                prestiti[*prestiti_size] = p;
-                (*prestiti_size)++;
+    fprintf(f, "id,titolo,autore,genere,copie,volte_prestato\n");
+    for (int i = 0; i < catalogo->size; i++) {
+        Libro* libro = catalogo->libri[i];
+        fprintf(f, "%d,%s,%s,%s,%d,%d\n",
+                libro->id, libro->titolo, libro->autore,
+                libro->genere, libro->copie, libro->volte_prestato);
+    }
+
+    fclose(f);
+}
+
+void caricaUtenti(Anagrafica* anagrafica) {
+    FILE* f = fopen("data/users.csv", "r");
+    if (f == NULL) {
+        return;
+    }
+
+    char riga[256];
+    fgets(riga, sizeof(riga), f);
+
+    while (fgets(riga, sizeof(riga), f) != NULL) {
+        char* cursore = riga;
+        Utente* utente = (Utente*)malloc(sizeof(Utente));
+
+        utente->id = atoi(prossimoCampo(&cursore));
+        strcpy(utente->nome, prossimoCampo(&cursore));
+
+        char* campoSC = prossimoCampo(&cursore);
+        utente->storico_count = 0;
+        if (campoSC != NULL) {
+            utente->storico_count = atoi(campoSC);
+        }
+
+        utente->prestiti = NULL;
+        inserisciUtente(anagrafica, utente);
+    }
+
+    fclose(f);
+}
+
+void salvaUtenti(Anagrafica* anagrafica) {
+    FILE* f = fopen("data/users.csv", "w");
+    if (f == NULL) {
+        return;
+    }
+
+    fprintf(f, "id,nome,storico_count\n");
+    for (int i = 0; i < anagrafica->size; i++) {
+        Utente* utente = anagrafica->utenti[i];
+        fprintf(f, "%d,%s,%d\n", utente->id, utente->nome, utente->storico_count);
+    }
+
+    fclose(f);
+}
+
+void caricaPrestiti(Catalogo* catalogo, Anagrafica* anagrafica, CodaNotifiche* coda) {
+    FILE* f = fopen("data/lending.csv", "r");
+    if (f == NULL) {
+        return;
+    }
+
+    char riga[256];
+    fgets(riga, sizeof(riga), f);
+
+    time_t adesso = time(NULL);
+
+    while (fgets(riga, sizeof(riga), f) != NULL) {
+        char* cursore = riga;
+
+        int idLibro = atoi(prossimoCampo(&cursore));
+        int idUtente = atoi(prossimoCampo(&cursore));
+        long dataPrestito = atol(prossimoCampo(&cursore));
+        long dataScadenza = atol(prossimoCampo(&cursore));
+
+        Libro* libro = trovaLibroPerId(catalogo, idLibro);
+        Utente* utente = trovaUtentePerId(anagrafica, idUtente);
+
+        if (libro != NULL && utente != NULL) {
+            Prestito* prestito = (Prestito*)malloc(sizeof(Prestito));
+            prestito->libro = libro;
+            prestito->utente = utente;
+            prestito->dataPrestito = (time_t)dataPrestito;
+            prestito->dataScadenza = (time_t)dataScadenza;
+            inserisciPrestito(utente, prestito);
+
+            if (prestito->dataScadenza < adesso) {
+                char messaggio[256];
+                char data[64];
+                struct tm* tm_info = localtime(&prestito->dataScadenza);
+                strftime(data, sizeof(data), "%Y-%m-%d", tm_info);
+                sprintf(messaggio, "Prestito scaduto il %s: \"%s\" (utente: %s)",
+                        data, libro->titolo, utente->nome);
+                inserisciNotifica(coda, messaggio);
             }
         }
     }
-    fclose(fp);
+
+    fclose(f);
 }
 
-void salvaLibriCSV(Libro* libri, int libri_size){
-    FILE* fp = fopen("data/books.csv", "w");
-    if (fp == NULL){
-        printf("Errore: non riesco a scrivere il file 'books.csv'.\n");
+void salvaPrestiti(Anagrafica* anagrafica) {
+    FILE* f = fopen("data/lending.csv", "w");
+    if (f == NULL) {
         return;
     }
-    for (int i = 0; i < libri_size; i++){
-        fprintf(fp, "%d,%s,%s,%s,%d\n",
-                libri[i].id, libri[i].titolo, libri[i].autore,
-                libri[i].genere, libri[i].copie);
+
+    fprintf(f, "libro_id,utente_id,data_prestito,data_scadenza\n");
+    for (int i = 0; i < anagrafica->size; i++) {
+        NodoPrestito* current = anagrafica->utenti[i]->prestiti;
+        while (current != NULL) {
+            Prestito* prestito = current->prestito;
+            fprintf(f, "%d,%d,%ld,%ld\n",
+                    prestito->libro->id, prestito->utente->id,
+                    (long)prestito->dataPrestito, (long)prestito->dataScadenza);
+            current = current->next;
+        }
     }
-    fclose(fp);
+
+    fclose(f);
 }
 
-void salvaUtentiCSV(Utente* utenti, int utenti_size){
-    FILE* fp = fopen("data/users.csv", "w");
-    if (fp == NULL){
-        printf("Errore: non riesco a scrivere il file 'users.csv'.\n");
-        return;
+void aggiungiStorico(Prestito* prestito, time_t dataRestituzione) {
+    int vuoto = 0;
+    FILE* verifica = fopen("data/history.csv", "r");
+    if (verifica == NULL) {
+        vuoto = 1;
+    } else {
+        fseek(verifica, 0, SEEK_END);
+        if (ftell(verifica) == 0) {
+            vuoto = 1;
+        }
+        fclose(verifica);
     }
-    for (int i = 0; i < utenti_size; i++){
-        fprintf(fp, "%d,%s\n", utenti[i].id, utenti[i].nome);
-    }
-    fclose(fp);
-}
 
-void salvaPrestitiCSV(Prestito* prestiti, int prestiti_size){
-    FILE* fp = fopen("data/lending.csv", "w");
-    if (fp == NULL){
-        printf("Errore: non riesco a scrivere il file 'lending.csv'.\n");
+    FILE* f = fopen("data/history.csv", "a");
+    if (f == NULL) {
         return;
     }
-    for (int i = 0; i < prestiti_size; i++){
-        fprintf(fp, "%d,%d,%ld,%ld,%s\n",
-                prestiti[i].libro->id, prestiti[i].utente->id,
-                (long)prestiti[i].dataPrestito,
-                (long)prestiti[i].dataScadenza,
-                prestiti[i].stato);
+
+    if (vuoto) {
+        fprintf(f, "libro_id,utente_id,data_prestito,data_scadenza,data_restituzione\n");
     }
-    fclose(fp);
+    fprintf(f, "%d,%d,%ld,%ld,%ld\n",
+            prestito->libro->id, prestito->utente->id,
+            (long)prestito->dataPrestito, (long)prestito->dataScadenza,
+            (long)dataRestituzione);
+
+    fclose(f);
 }

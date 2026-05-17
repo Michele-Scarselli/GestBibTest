@@ -1,20 +1,20 @@
 #ifndef INPUTOUTPUT_H
 #define INPUTOUTPUT_H
 
-#include <stdio.h>
-#include <stdlib.h>
 #include "books.h"
 #include "users.h"
 #include "lending.h"
+#include "notifiche.h"
 
-void caricaLibriCSV(Libro* libri, int *libri_size);
-void caricaUtentiCSV(Utente* utenti, int *utenti_size);
-void caricaPrestitiCSV(Prestito* prestiti, int *prestiti_size,
-                       Libro* libri, int libri_size,
-                       Utente* utenti, int utenti_size);
+void caricaLibri(Catalogo* catalogo);
+void salvaLibri(Catalogo* catalogo);
 
-void salvaLibriCSV(Libro* libri, int libri_size);
-void salvaUtentiCSV(Utente* utenti, int utenti_size);
-void salvaPrestitiCSV(Prestito* prestiti, int prestiti_size);
+void caricaUtenti(Anagrafica* anagrafica);
+void salvaUtenti(Anagrafica* anagrafica);
+
+void caricaPrestiti(Catalogo* catalogo, Anagrafica* anagrafica, CodaNotifiche* coda);
+void salvaPrestiti(Anagrafica* anagrafica);
+
+void aggiungiStorico(Prestito* prestito, time_t dataRestituzione);
 
 #endif

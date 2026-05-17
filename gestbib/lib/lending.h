@@ -12,16 +12,10 @@ typedef struct Prestito {
     Utente* utente;
     time_t dataPrestito;
     time_t dataScadenza;
-    char stato[20];
 } Prestito;
 
-// Crea un nuovo prestito
-void creaPrestito(Prestito* prestiti, int *prestiti_size, Libro* libro, Utente* utente);
-
-// Restituisce un prestito (chiede ID libro e utente)
-void restituisciPrestito(Prestito* prestiti, int *prestiti_size);
-
-// Controlla scadenze e marca come "scaduto" quelli oltre la data
-void controllaScadenze(Prestito* prestiti, int prestiti_size);
+void creaPrestito(Catalogo* catalogo, Anagrafica* anagrafica);
+void restituisciPrestito(Catalogo* catalogo, Anagrafica* anagrafica);
+void mostraScaduti(Anagrafica* anagrafica);
 
 #endif

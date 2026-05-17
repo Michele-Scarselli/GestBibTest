@@ -10,18 +10,25 @@ typedef struct Libro {
     char autore[100];
     char genere[100];
     int copie;
+    int volte_prestato;
 } Libro;
 
-// Aggiunge un libro alla lista
-void aggiungiLibro(Libro* libri, int *libri_size);
+typedef struct Catalogo {
+    Libro** libri;
+    int size;
+    int capacity;
+    int next_id;
+} Catalogo;
 
-// Modifica un libro esistente
-void modificaLibro(Libro* libri, int *libri_size);
+struct Anagrafica;
 
-// Elimina un libro dalla lista
-void eliminaLibro(Libro* libri, int *libri_size);
-
-// Cerca un libro per ID, ritorna NULL se non trovato
-Libro* cercaLibro(int id, Libro* libri, int libri_size);
+void inizializzaCatalogo(Catalogo* catalogo);
+void liberaCatalogo(Catalogo* catalogo);
+void aggiungiLibro(Catalogo* catalogo);
+void modificaLibro(Catalogo* catalogo);
+void eliminaLibro(Catalogo* catalogo, struct Anagrafica* anagrafica);
+void cercaLibri(Catalogo* catalogo);
+Libro* trovaLibroPerId(Catalogo* catalogo, int id);
+void inserisciLibro(Catalogo* catalogo, Libro* libro);
 
 #endif

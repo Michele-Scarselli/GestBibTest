@@ -1,1 +1,3 @@
-id,titolo,autore,genere,isbn,anno,copie_totali,copie_disponibili,volte_prestato
+id,titolo,autore,genere,copie,volte_prestato
+1,d,c,romantico,32,0
+2,marvel,luca,romantico,978,2
